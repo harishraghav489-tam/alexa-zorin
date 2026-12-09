@@ -1,0 +1,4 @@
+# Install a CPU build of torch before these packages on the Zorin host.
+sentence-transformers==3.4.1
+transformers==4.49.0
+chromadb==1.0.21

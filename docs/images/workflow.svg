@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="260" viewBox="0 0 900 260" role="img" aria-labelledby="title desc">
+  <title id="title">From spoken instruction to a cited answer</title>
+  <desc id="desc">Voice goes through a local activity detector and transcription. Filename search finds a document. The chosen document supplies excerpts to Ollama and the answer is spoken locally.</desc>
+  <rect width="900" height="260" rx="18" fill="#15231d"/>
+  <g font-family="sans-serif">
+    <text x="28" y="40" fill="#87efba" font-size="18">ALEXA  /  LOCAL DOCUMENT WORKFLOW</text>
+    <g fill="#20382b" stroke="#4d765e">
+      <rect x="28" y="72" width="184" height="110" rx="12"/>
+      <rect x="244" y="72" width="184" height="110" rx="12"/>
+      <rect x="460" y="72" width="184" height="110" rx="12"/>
+      <rect x="676" y="72" width="194" height="110" rx="12"/>
+    </g>
+    <g fill="#f0f7f2" font-size="17" font-weight="bold">
+      <text x="44" y="103">1. Hear</text><text x="260" y="103">2. Find</text>
+      <text x="476" y="103">3. Read</text><text x="692" y="103">4. Answer</text>
+    </g>
+    <g fill="#c6d6cd" font-size="14">
+      <text x="44" y="133">Silero + Whisper</text><text x="44" y="155">Editable transcript</text>
+      <text x="260" y="133">Filename keywords</text><text x="260" y="155">Choose a real path</text>
+      <text x="476" y="133">Extract document text</text><text x="476" y="155">Rank relevant passages</text>
+      <text x="692" y="133">Ollama + source page</text><text x="692" y="155">Piper speaks the reply</text>
+    </g>
+    <g fill="#87efba" font-size="22"><text x="217" y="135">→</text><text x="433" y="135">→</text><text x="649" y="135">→</text></g>
+    <text x="28" y="224" fill="#acc4b5" font-size="15">The selected document stays active for follow-up questions in the same conversation.</text>
+  </g>
+</svg>

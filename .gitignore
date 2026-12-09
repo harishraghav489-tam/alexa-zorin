@@ -1,0 +1,24 @@
+# Python environments and build/test artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+build/
+dist/
+*.egg-info/
+
+# Machine-local configuration and runtime data
+.env
+.env.*
+*.log
+*.sqlite3*
+*.chroma/
+.cache/
+models/
+*.safetensors
+*.onnx
+*.gguf
+*.wav
+interface-ref.png
