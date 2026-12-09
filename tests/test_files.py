@@ -27,8 +27,20 @@ class FileManagerTests(unittest.TestCase):
     def test_reveal_literal_filename(self):
         target = self.root / "-notes $(date); ü.txt"
         target.touch()
-        self.assertEqual(self.manager.open(target), target)
+        self.assertEqual(self.manager.reveal(target), target)
         self.run_app.assert_called_once_with(["/usr/bin/nautilus", "--select", str(target)], check=True)
+
+    def test_default_media_apps_and_launcher_exclusion(self):
+        for name in ("song.mp3", "video.mp4", "photo.png", "notes.pdf"):
+            path = self.root / name
+            path.touch()
+            self.manager.open(path)
+            self.run_app.assert_called_with(["/usr/bin/gio", "open", str(path)], check=True)
+        for name in ("launcher.desktop", "program.sh"):
+            path = self.root / name
+            path.touch()
+            self.manager.open(path)
+            self.run_app.assert_called_with(["/usr/bin/nautilus", "--select", str(path)], check=True)
 
     def test_reject_unapproved_and_special_targets(self):
         sibling = self.base / "allowed2"

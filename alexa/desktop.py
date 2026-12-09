@@ -1,6 +1,9 @@
 """Qt landing window; only the worker accesses the conversation."""
 
 from pathlib import Path
+from datetime import datetime
+import random
+import re
 from textwrap import wrap
 
 from PyQt6 import sip
@@ -16,11 +19,25 @@ class Worker(QObject):
     status = pyqtSignal(str)
     transcript = pyqtSignal(str)
     rootsChanged = pyqtSignal(list)
+    displayMode = pyqtSignal(bool)
 
     def __init__(self, conversation):
         super().__init__()
         self.conversation = conversation
         self._speech = None
+        self._last_greeting = ""
+
+    def greeting(self):
+        now = datetime.now()
+        if self.conversation.episodes.first_greeting(now.date().isoformat()):
+            period = "morning" if now.hour < 12 else "afternoon" if now.hour < 18 else "evening"
+            line = f"Good {period}, Raghav. How is your day going?"
+        else:
+            choices = ["Hey Raghav, what would you like to do now?", "I'm here, Raghav. What's next?",
+                       "Hey Raghav, how can I help?"]
+            line = random.choice([s for s in choices if s != self._last_greeting])
+        self._last_greeting = line
+        return line
 
     def speech(self):
         if self._speech is None:
@@ -31,9 +48,9 @@ class Worker(QObject):
     @pyqtSlot()
     def dictate(self):
         try:
-            from .speech import ACK, capture
+            from .speech import capture
             self.status.emit("Speaking acknowledgment…")
-            self.speech().speak(ACK)
+            self.speech().speak(self.greeting())
             if QThread.currentThread().isInterruptionRequested():
                 return
             self.status.emit("Listening… Speak now, then pause.")
@@ -62,6 +79,19 @@ class Worker(QObject):
 
     def _run(self, instruction, spoken):
         try:
+            command = re.sub(r"[^\w ]", "", instruction.lower()).strip()
+            if command in {"open full screen", "open fullscreen", "go full screen", "minimize", "minimize alexa",
+                           "show orb", "hey alexa", "alexa"}:
+                if command in {"hey alexa", "alexa"}:
+                    text = self.greeting()
+                else:
+                    expand = command in {"open full screen", "open fullscreen", "go full screen"}
+                    self.displayMode.emit(expand)
+                    text = "Full screen." if expand else "Back in the corner."
+                if spoken:
+                    self.speech().speak(text)
+                self.completed.emit(text, list(map(str, self.conversation.paths)))
+                return
             turn = self.conversation.turn(instruction)
             paths = [str(path) for path in self.conversation.paths]
             text = turn.text
@@ -131,6 +161,7 @@ class LandingModel(QObject):
     transcriptReady = pyqtSignal(str)
     armWake = pyqtSignal(bool)
     awakened = pyqtSignal()
+    displayMode = pyqtSignal(bool)
     folderRequested = pyqtSignal(str)
     foldersUpdated = pyqtSignal(list)
     audioRequested = pyqtSignal(object)
@@ -282,9 +313,16 @@ def launch(index, wake=False):
     engine.rootContext().setContextProperty("approvedRoot", str(index.files.root))
     engine.rootContext().setContextProperty("explorerMode", index.files.root == Path("/"))
     engine.rootContext().setContextProperty("wakeMode", wake)
+    area = app.primaryScreen().availableGeometry()
+    engine.rootContext().setContextProperty("orbRight", area.x() + area.width())
+    engine.rootContext().setContextProperty("orbBottom", area.y() + area.height())
     engine.load(QUrl.fromLocalFile(str(Path(__file__).with_name("Landing.qml"))))
     if not engine.rootObjects():
         raise RuntimeError("Could not load Alexa's QML landing window.")
+    engine.rootContext().setContextProperty("workspaceWindow", engine.rootObjects()[0])
+    engine.load(QUrl.fromLocalFile(str(Path(__file__).with_name("CornerOrb.qml"))))
+    if len(engine.rootObjects()) != 2:
+        raise RuntimeError("Could not load Alexa's corner orb.")
     thread = QThread()
     worker = Worker(Conversation(index))
     worker.moveToThread(thread)
@@ -296,6 +334,7 @@ def launch(index, wake=False):
     model.folderRequested.connect(worker.addFolder)
     worker.rootsChanged.connect(model.foldersUpdated)
     worker.status.connect(model.status)
+    worker.displayMode.connect(model.displayMode)
     model.resetRequested.connect(worker.reset)
     model.workspaceRequested.connect(worker.workspace)
     worker.completed.connect(model.finish)
@@ -307,8 +346,6 @@ def launch(index, wake=False):
     monitor.utteranceReady.connect(model.receivedAudio)
     monitor.failed.connect(model.status)
     thread.finished.connect(monitor.deleteLater)
-    if wake:
-        engine.rootObjects()[0].showMinimized()
     thread.finished.connect(worker.deleteLater)
     thread.start()
     model.armWake.emit(True)

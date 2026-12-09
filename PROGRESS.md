@@ -1,5 +1,9 @@
 # Current state: Phase 9 validated
 
+## v1.2 desktop release
+
+Wake mode now starts as a bottom-right orb with a graphical-login systemd user unit. A synthesized “Hey Alexa” followed by “Open full screen” exercised real wake verification and transcription, the personalized greeting selection, full-screen transition, and return to the orb. The installed unit was observed active with a PipeWire recorder and a visible 68 × 68 orb on X11. Media dispatch uses desktop associations; reveal and unknown/executable types use Nautilus. Local Ollama falls back to installed qwen3:4b when qwen2.5:3b is missing.
+
 ## Keyword opening and focused PDF answers
 
 Validated a one-second dictation review timer in the Qt event loop (one dispatch after 1.001 s). Conversational opens accept keywords and present ambiguous PDF matches for selection. A live test opened a ten-page fixture by “open helios PDF”; two different questions elicited the hatch repair explanation on page 4 and the 42 kPa valve threshold and purpose on page 8, using real pdftotext, MiniLM and Ollama. All 41 Alexa environment tests passed. Prior notes describing a ten-second review interval are historical.

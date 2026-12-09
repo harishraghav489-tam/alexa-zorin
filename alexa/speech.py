@@ -17,7 +17,6 @@ WHISPER = MODELS / "whisper-base.en"
 VOICE = MODELS / "piper/en/en_US/lessac/medium/en_US-lessac-medium.onnx"
 RATE = 16000
 FRAME = 512
-ACK = "Yeah, I'm here."
 
 
 @contextmanager

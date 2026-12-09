@@ -4,6 +4,7 @@ from http.client import HTTPConnection, HTTPException
 from dataclasses import dataclass
 from itertools import islice
 import json
+import mimetypes
 import re
 from pathlib import Path
 
@@ -37,11 +38,22 @@ def infer(prompt, data, schema):
                          {"role": "user", "content": json.dumps(data, ensure_ascii=False)}]}
     connection = HTTPConnection("127.0.0.1", 11434, timeout=90)
     try:
-        connection.request("POST", "/api/chat", json.dumps(body), {"Content-Type": "application/json"})
-        response = connection.getresponse()
-        if response.status != 200:
-            raise RuntimeError(f"Local Ollama returned HTTP {response.status}; check ollama list.")
-        payload = json.loads(response.read(65536))
+        for model in ("qwen2.5:3b", "qwen3:4b"):
+            body["model"] = model
+            if model == "qwen3:4b":
+                body["think"] = False  # Reserve the response budget for validated JSON.
+            connection.request("POST", "/api/chat", json.dumps(body), {"Content-Type": "application/json"})
+            response = connection.getresponse()
+            raw = response.read(65536)
+            if response.status == 200:
+                break
+            reason = raw.decode(errors="replace")[:500]
+            if response.status == 404 and "model" in reason.lower() and "not found" in reason.lower():
+                continue
+            raise RuntimeError(f"Local Ollama returned HTTP {response.status} for {model}: {reason}")
+        else:
+            raise RuntimeError("Local Ollama has neither qwen2.5:3b nor qwen3:4b. Check `ollama list`.")
+        payload = json.loads(raw)
         if payload["done"] is not True or payload.get("done_reason") == "length":
             raise ValueError("Incomplete model response.")
         return json.loads(payload["message"]["content"])
@@ -88,12 +100,14 @@ def instruct(index: MetadataIndex, instruction: str):
     return route(index, instruction).text
 
 
-def open_named(index, operand):
+def open_named(index, operand, *, reveal=False):
     def words(value):
         return re.findall(r"[^\W_]+", value.casefold())
 
     name = operand.strip().strip("\"'")
-    tokens = words(re.sub(r"\bdot\b", " ", name, flags=re.I))
+    category = re.match(r"^(?:the |my |an? )?(song|image|photo|picture|video)\s+(?:(?:called|named)\s+)?(.+)$", name, re.I)
+    media = {"song": "audio/", "image": "image/", "picture": "image/", "photo": "image/", "video": "video/"}
+    tokens = words(re.sub(r"\bdot\b", " ", category[2] if category else name, flags=re.I))
     pdf = "pdf" in tokens
     filler = {"the", "my", "a", "an", "file", "named", "called", "with", "keyword", "pdf"}
     keywords = [word for word in tokens if word not in filler] or tokens
@@ -102,6 +116,8 @@ def open_named(index, operand):
     query = " ".join(keywords + (["pdf"] if pdf and "pdf" not in keywords else []))
     literal, exact, partial = [], [], []
     for path in index.search(query):
+        if category and not (mimetypes.guess_type(path.name)[0] or "").startswith(media[category[1].lower()]):
+            continue
         if pdf and path.suffix.lower() != ".pdf":
             continue
         if path.name.casefold() == name.casefold():
@@ -112,7 +128,8 @@ def open_named(index, operand):
             partial.append(path)
     matches = literal or exact or partial
     if len(matches) == 1:
-        return Turn(str(index.files.open(matches[0])), "open", tuple(matches))
+        dispatch = index.files.reveal if reveal else index.files.open
+        return Turn(str(dispatch(matches[0])), "reveal" if reveal else "open", tuple(matches))
     if matches:
         shown = tuple(matches[:20])
         message = "Multiple matches. Choose a result or use a more specific keyword."
@@ -148,7 +165,7 @@ def route(index: MetadataIndex, instruction: str, *, answer_from=None) -> Turn:
         verb, _, operand = instruction.strip().partition(" ")
         if verb.lower() not in {"open", "reveal"} or operand.strip().strip("\"'") != query or "/" in query:
             return Turn("To open an item, say 'open' followed by a filename keyword.", "clarify")
-        return open_named(index, operand)
+        return open_named(index, operand, reveal=verb.lower() == "reveal")
     paths = list(islice(index.search(query), 20))
     if not paths and instruction.rstrip().endswith("?"):
         return answer_from(instruction) if answer_from else answer_question(index, instruction)

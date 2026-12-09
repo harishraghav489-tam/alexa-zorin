@@ -26,7 +26,6 @@ class BoundaryTests(TestCase):
 class VoiceTests(TestCase):
     def test_ack_before_capture_and_transcript_without_dispatch(self):
         from alexa.desktop import Worker
-        from alexa.speech import ACK
         conversation = Mock(paths=())
         worker = Worker(conversation)
         speech = Mock()
@@ -37,7 +36,8 @@ class VoiceTests(TestCase):
         with patch.object(worker, "speech", return_value=speech), patch(
                 "alexa.speech.capture", side_effect=lambda cancelled: events.append("capture")):
             worker.dictate()
-        self.assertEqual(events, [ACK, "capture", "find notes"])
+        self.assertIn("Raghav", events[0])
+        self.assertEqual(events[1:], ["capture", "find notes"])
         conversation.turn.assert_not_called()
 
     def test_busy_gate_and_capture_error(self):

@@ -47,6 +47,12 @@ class MemoryTests(unittest.TestCase):
         other.mkdir()
         self.assertEqual(Episodes(MetadataIndex(FileManager(other))).recent(), [])
 
+    def test_daily_greeting_survives_restart(self):
+        episodes = self.chat.episodes
+        self.assertTrue(episodes.first_greeting("2026-12-09"))
+        self.assertFalse(Episodes(self.index).first_greeting("2026-12-09"))
+        self.assertTrue(episodes.first_greeting("2026-12-10"))
+
     def test_stale_result_does_not_launch(self):
         first = Path(self.chat.respond("find notes").splitlines()[0])
         first.unlink()

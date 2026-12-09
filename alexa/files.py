@@ -1,6 +1,7 @@
 """Trusted desktop boundary. Only the operator supplies the approved root."""
 
 from pathlib import Path
+import mimetypes
 import stat
 import subprocess
 
@@ -25,13 +26,26 @@ class FileManager:
                 raise ValueError("Symbolic links are not supported.")
         return info
 
-    def open(self, target: Path) -> Path:
+    def _dispatch(self, target: Path, reveal: bool) -> Path:
         mode = self.checked_stat(target).st_mode
         if stat.S_ISDIR(mode):
             command = ["/usr/bin/xdg-open", str(target)]
         elif stat.S_ISREG(mode):
             command = ["/usr/bin/nautilus", "--select", str(target)]
+            mime = mimetypes.guess_type(target.name)[0] or ""
+            document = target.suffix.lower() in {
+                ".pdf", ".txt", ".md", ".csv", ".log", ".rst", ".doc", ".docx", ".odt",
+                ".xlsx", ".xls", ".ods", ".ppt", ".pptx", ".odp", ".epub",
+            }
+            if not reveal and not mode & 0o111 and (document or mime.startswith(("image/", "audio/", "video/"))):
+                command = ["/usr/bin/gio", "open", str(target)]
         else:
             raise ValueError("Only regular files and directories are supported.")
         subprocess.run(command, check=True)
         return target
+
+    def open(self, target: Path) -> Path:
+        return self._dispatch(target, reveal=False)
+
+    def reveal(self, target: Path) -> Path:
+        return self._dispatch(target, reveal=True)

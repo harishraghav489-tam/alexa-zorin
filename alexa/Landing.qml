@@ -5,7 +5,8 @@ import QtQuick.Dialogs
 
 ApplicationWindow {
     id: win
-    visible: true
+    visible: !compact
+    property bool compact: wakeMode
     width: 960; height: 720
     minimumWidth: 460; minimumHeight: 570
     title: "Alexa · Local workspace"
@@ -15,6 +16,19 @@ ApplicationWindow {
     property bool voiceDraft: false
     property var folders: [approvedRoot]
     readonly property color mint: "#68edb3"
+
+    function setExpanded(expand) {
+        compact = !expand
+        if (expand) {
+            win.showFullScreen()
+            win.raise()
+            win.requestActivate()
+            query.forceActiveFocus()
+        } else {
+            win.hide()
+        }
+    }
+    onVisibilityChanged: if (win.visibility === Window.Minimized) Qt.callLater(setExpanded, false)
 
     function draft(text) {
         voiceDraft = false
@@ -35,15 +49,13 @@ ApplicationWindow {
         function onTranscriptReady(text) { win.activeTurn = true; win.draft(text); win.voiceDraft = true }
         function onFoldersUpdated(paths) { win.folders = paths }
         function onAwakened() {
-            win.showNormal()
-            win.raise()
-            win.requestActivate()
             win.activeTurn = true
         }
+        function onDisplayMode(expand) { win.setExpanded(expand) }
         function onChanged() {
             if (landing.busy) win.voiceDraft = false
             if (wakeMode && landing.message.startsWith("Wake listener stopped:")) {
-                win.showNormal()
+                win.setExpanded(true)
                 win.activeTurn = true
             }
         }
@@ -123,6 +135,7 @@ ApplicationWindow {
                     Chip { text: "◫"; bare: true; Accessible.name: "Toggle sidebar"; onClicked: win.sidebar = !win.sidebar }
                     Label { text: "Alexa Assistant"; color: "#ebf5ee"; font.bold: true }
                     Item { Layout.fillWidth: true }
+                    Chip { text: "◉  Corner orb"; onClicked: win.setExpanded(false) }
                     Chip { text: wakeMode ? "●  Wake mode" : "●  Local interface"; ink: win.mint; onClicked: details.open() }
                 }
                 Item { Layout.fillHeight: !win.activeTurn; Layout.preferredHeight: win.activeTurn ? 0 : 8 }

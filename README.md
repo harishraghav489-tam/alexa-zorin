@@ -1,4 +1,4 @@
-# Alexa for Zorin
+# Alexa for Zorin · v1.2
 
 A local voice and text assistant for finding files and asking questions about their contents. Say **“Open budget PDF”**, select a result if there are several, then ask **“Which expense increased the most, and why?”** Alexa reads the selected document, answers with a local language model, and cites the PDF page when it has supporting text.
 
@@ -11,11 +11,24 @@ A local voice and text assistant for finding files and asking questions about th
 ```sh
 PY="$HOME/.local/share/alexa-zorin/venv/bin/python"
 "$PY" -m alexa desktop        # Visible window; listens for instructions immediately
-# Or start minimized and activate the window by saying “Hey Alexa”:
+# Or start as a corner orb and activate the assistant by saying “Hey Alexa”:
 "$PY" -m alexa wake
 ```
 
-Run **one mode at a time**. In wake mode, wait for “Yeah, I'm here,” then give the instruction. After activation, you can continue speaking without repeating the wake phrase. Use **Mic on / Mic off** to toggle listening; close the window to exit. There is no installed login service.
+Run **one mode at a time**. If the login service is running, use its bottom-right orb. Say **“Hey Alexa”**, wait for the personalized greeting, then give an instruction. The first greeting of the local day uses the time of day; later greetings vary. Say **“open full screen”** or click the orb to expand it. Say **“minimize Alexa”** or click **Corner orb** to shrink it again. After activation you can continue speaking without repeating the wake phrase. Mute with **Mic on / Mic off** in the full window. Close that window or right-click the orb to exit.
+
+### Start at desktop login
+
+For a checkout at `~/alexa-zorin` with the environment installed as described below:
+
+```sh
+install -Dm644 deploy/alexa-zorin.service ~/.config/systemd/user/alexa-zorin.service
+systemctl --user daemon-reload
+systemctl --user enable --now alexa-zorin.service
+systemctl --user status alexa-zorin.service
+```
+
+For another checkout location, change `WorkingDirectory` in the installed unit before enabling it. The listener runs in your graphical session while the laptop is awake. It does not wake suspended hardware. To stop it and disable future auto-starts, run `systemctl --user disable --now alexa-zorin.service`.
 
 **New installation?** Follow [Installation](#installation). For a first test without models or a microphone, try the [name-search quick check](#name-search-quick-check).
 
@@ -28,7 +41,7 @@ Run **one mode at a time**. In wake mode, wait for “Yeah, I'm here,” then gi
 | Search by meaning across documents | An explicitly approved root processed with `semantic-index` or `watch` | Hybrid filename and passage search over UTF-8 `.txt` and `.md` files up to 2 MiB each. |
 | Ask about a specific file | The document opened in the current conversation | No semantic-index build is needed. Supports text, Markdown, CSV, logs, reStructuredText, DOCX and text-bearing PDFs up to 12 MiB. |
 
-Explorer search uses the current user's permissions and skips virtual kernel/device trees. Alexa does not follow symlinks to open files, elevate privileges, or run commands supplied by the model. Opening a folder displays it in the desktop file manager; opening a file reveals it in Nautilus. Reading a document for questions is separate from launching its associated editor. Scanned PDFs without a text layer need OCR before Alexa can read them.
+Explorer search uses the current user's permissions and skips virtual kernel/device trees. Alexa does not follow symlinks to open files, elevate privileges, or run commands supplied by the model. Folders open in the native file manager. Recognized images, audio, video and common documents open in their desktop-associated application. For example, say **“open the song named Sunrise”**, **“open holiday MP4”**, or **“open the photo named Lake”**. Executables and unknown types are revealed in Nautilus instead. Say **“reveal”** to select a file without launching it. Scanned PDFs without a text layer need OCR before Alexa can read them.
 
 ## Everyday workflows
 
@@ -138,7 +151,7 @@ Place the optional global `--root DIRECTORY` **before** the subcommand. Run `pyt
 
 | Command | Purpose |
 |---|---|
-| `desktop` / `wake` | Start the visible hands-free window / start minimized awaiting “Hey Alexa.” |
+| `desktop` / `wake` | Start the visible hands-free window / start the corner orb awaiting “Hey Alexa.” |
 | `search "keywords" [--kind file\|folder]` | Find names live in Explorer mode or in a scoped metadata index. |
 | `--root DIR open /absolute/path` | Open a directory or reveal a file in the native manager. |
 | `--root DIR index` | Rebuild filename and metadata search for one directory tree. |
@@ -177,12 +190,12 @@ python3 -m unittest discover -s tests -v
 | `index.py`, `semantic.py`, `retrieval.py`, `watcher.py` | SQLite/FTS5, local embeddings, Chroma, rank fusion and refreshes. |
 | `memory.py`, `inference.py`, `document.py` | Conversation and episode memory, validated model responses, document extraction and cited answers. |
 
-See [architecture decisions](ARCHITECTURE.md), [phase gates](ROADMAP.md), and [validation history](PROGRESS.md). The current desktop, voice, retrieval, memory and watcher workflows are implemented. Deployment as a `systemd --user` service is still planned.
+See [architecture decisions](ARCHITECTURE.md), [phase gates](ROADMAP.md), and [validation history](PROGRESS.md). The login service is in [`deploy/alexa-zorin.service`](deploy/alexa-zorin.service).
 
 ### Troubleshooting
 
 - **Only one folder appears in results:** use `desktop` without `--root` for Explorer-wide filename search. For scoped semantic queries, build `semantic-index` for that root first.
-- **Ollama cannot answer:** check `ollama list` for `qwen2.5:3b` and `curl -fsS http://127.0.0.1:11434/api/tags` for a responding local server.
+- **Ollama cannot answer:** check `curl -fsS http://127.0.0.1:11434/api/tags` on the server Alexa actually uses. Alexa requests `qwen2.5:3b` first; if that model is missing, it tries the local `qwen3:4b` with thinking disabled for structured responses. A second Ollama service cannot bind the same port.
 - **No voice input or output:** check the Mic toggle, then `wpctl status` for the default source and sink. Run with the dedicated interpreter, and check the pinned Whisper and Piper paths above.
 - **A PDF opens but has no answer:** confirm it contains selectable text and is within the reading limit. Ask about a concrete term, figure, threshold, or page. If multiple filenames match, choose the intended result before asking.
 - **A file changed but results are stale:** live Explorer names and scoped snapshots are different. For a scoped root, run `watch` or rebuild the corresponding index.

@@ -26,6 +26,9 @@ class Workspace:
     def open(self, path):
         return self.owner(path).open(path)
 
+    def reveal(self, path):
+        return self.owner(path).reveal(path)
+
     def search(self, query, kind=None):
         seen = set()
         for path in chain.from_iterable(index.search(query, kind) for index in self.indexes):

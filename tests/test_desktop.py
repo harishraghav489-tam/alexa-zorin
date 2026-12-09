@@ -7,6 +7,21 @@ from alexa.inference import Turn
 
 @unittest.skipUnless(find_spec("PyQt6"), "requires the Alexa desktop environment")
 class DesktopTests(unittest.TestCase):
+    def test_fullscreen_and_greeting_are_local_controls(self):
+        from alexa.desktop import Worker
+        chat = Mock(paths=())
+        chat.episodes.first_greeting.side_effect = [True, False, False]
+        worker = Worker(chat)
+        worker._speech = Mock()
+        modes = []
+        worker.displayMode.connect(modes.append)
+        worker.voiceTurn("Open full screen.")
+        worker.voiceTurn("Minimize Alexa!")
+        self.assertEqual(modes, [True, False])
+        self.assertIn("How is your day", worker.greeting())
+        self.assertNotEqual(worker.greeting(), worker.greeting())
+        chat.turn.assert_not_called()
+
     def test_submission_and_selection(self):
         from alexa.desktop import LandingModel
         view = LandingModel()
